@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Tetris Pro</title>
+  <style>
+    body {
+      background: #111;
+      color: white;
+      text-align: center;
+      font-family: Arial;
+    }
+
+    canvas {
+      background: black;
+      margin-top: 20px;
+      border: 2px solid white;
+    }
+
+    button {
+      margin: 10px;
+      padding: 10px 20px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<h1>TETRIS 🧩</h1>
+
+<h2>Puntos: <span id="score">0</span></h2>
+
+<button id="pauseBtn">⏸️ Pausar</button>
+<button id="resumeBtn" style="display:none;">▶️ Seguir juego</button>
+
+<p>Usa ← → ↓ para mover y ↑ para rotar</p>
+
+<canvas id="tetris" width="240" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("tetris");
+const ctx = canvas.getContext("2d");
+
+const COLS = 12;
+const ROWS = 20;
+const BLOCK = 20;
+
+ctx.scale(BLOCK, BLOCK);
+
+// puntuación
+let score = 0;
+const scoreElement = document.getElementById("score");
+
+// tablero
+let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+
+// piezas con colores
+const pieces = [
+  { shape: [[1,1,1],[0,1,0]], color: "purple" },
+  { shape: [[1,1],[1,1]], color: "yellow" },
+  { shape: [[0,1,1],[1,1,0]], color: "green" },
+  { shape: [[1,1,0],[0,1,1]], color: "red" },
+  { shape: [[1,1,1,1]], color: "cyan" },
+];
+
+let player = {
+  pos: {x: 5, y: 0},
+  matrix: null,
+  color: "white"
+};
+
+let paused = false;
+
+function randomPiece() {
+  const piece = pieces[Math.floor(Math.random() * pieces.length)];
+  return {
+    matrix: piece.shape,
+    color: piece.color
+  };
+}
+
+function drawMatrix(matrix, offset, color) {
+  matrix.forEach((row, y) => {
+    row.forEach((value, x) => {
+      if (value) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + offset.x, y + offset.y, 1, 1);
+      }
+    });
+  });
+}
+
+function draw() {
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawMatrix(board, {x:0, y:0}, "gray");
+  drawMatrix(player.matrix, player.pos, player.color);
+}
+
+function merge() {
+  player.matrix.forEach((row, y) => {
+    row.forEach((value, x) => {
+      if (value) {
+        board[y + player.pos.y][x + player.pos.x] = 1;
+      }
+    });
+  });
+
+  clearLines(); // 🔥 comprobar líneas después de colocar pieza
+}
+
+function clearLines() {
+  outer: for (let y = ROWS - 1; y >= 0; y--) {
+    for (let x = 0; x < COLS; x++) {
+      if (board[y][x] === 0) {
+        continue outer;
+      }
+    }
+
+    // línea completa → eliminar
+    board.splice(y, 1);
+    board.unshift(Array(COLS).fill(0));
+
+    score += 100;
+    scoreElement.innerText = score;
+
+    y++; // volver a comprobar misma fila
+  }
+}
+
+function collide() {
+  for (let y = 0; y < player.matrix.length; y++) {
+    for (let x = 0; x < player.matrix[y].length; x++) {
+      if (player.matrix[y][x] &&
+         (board[y + player.pos.y] &&
+          board[y + player.pos.y][x + player.pos.x]) !== 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function playerDrop() {
+  player.pos.y++;
+  if (collide()) {
+    player.pos.y--;
+    merge();
+    resetPlayer();
+  }
+}
+
+function resetPlayer() {
+  const newPiece = randomPiece();
+  player.matrix = newPiece.matrix;
+  player.color = newPiece.color;
+  player.pos.y = 0;
+  player.pos.x = 5;
+}
+
+function rotate(matrix) {
+  return matrix[0].map((_, i) => matrix.map(row => row[i])).reverse();
+}
+
+// teclado
+document.addEventListener("keydown", event => {
+  if (paused) return;
+
+  if (event.key === "ArrowLeft") {
+    player.pos.x--;
+    if (collide()) player.pos.x++;
+  }
+  if (event.key === "ArrowRight") {
+    player.pos.x++;
+    if (collide()) player.pos.x--;
+  }
+  if (event.key === "ArrowDown") {
+    playerDrop();
+  }
+  if (event.key === "ArrowUp") {
+    player.matrix = rotate(player.matrix);
+    if (collide()) {
+      player.matrix = rotate(player.matrix);
+      player.matrix = rotate(player.matrix);
+      player.matrix = rotate(player.matrix);
+    }
+  }
+});
+
+// botones
+const pauseBtn = document.getElementById("pauseBtn");
+const resumeBtn = document.getElementById("resumeBtn");
+
+pauseBtn.onclick = () => {
+  paused = true;
+  pauseBtn.style.display = "none";
+  resumeBtn.style.display = "inline-block";
+};
+
+resumeBtn.onclick = () => {
+  paused = false;
+  pauseBtn.style.display = "inline-block";
+  resumeBtn.style.display = "none";
+};
+
+let dropCounter = 0;
+
+function update() {
+  if (!paused) {
+    dropCounter++;
+    if (dropCounter > 30) {
+      playerDrop();
+      dropCounter = 0;
+    }
+
+    draw();
+  }
+
+  requestAnimationFrame(update);
+}
+
+// iniciar
+resetPlayer();
+update();
+</script>
+
+</body>
+</html>
